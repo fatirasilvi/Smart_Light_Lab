@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Light Lab - Media Pembelajaran Interaktif</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4f46e5;
+            border-radius: 4px;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .highlight-code {
+            background-color: #3730a3; /* Indigo 800 */
+            border-left: 4px solid #818cf8;
+            transition: all 0.3s ease;
+        }
+
+        .dim-code {
+            opacity: 0.3;
+            transition: all 0.3s ease;
+        }
+
+        /* Animation classes */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .bulb-glow {
+            filter: drop-shadow(0 0 20px #facc15);
+        }
+
+        /* BAB 2 & 3 SPECIFIC STYLES */
+        .inactive-system {
+            filter: grayscale(100%) opacity(0.5);
+            pointer-events: none;
+            transition: all 0.5s ease;
+        }
+        
+        .active-system {
+            filter: grayscale(0%) opacity(1);
+            pointer-events: auto;
+            transition: all 0.5s ease;
+        }
+        
+        .arduino-blink {
+            animation: blinkRed 0.5s infinite;
+        }
+
+        @keyframes blinkRed {
+            0% { background-color: rgba(220, 38, 38, 0.2); box-shadow: 0 0 0 red; }
+            50% { background-color: rgba(220, 38, 38, 0.6); box-shadow: 0 0 15px red; }
+            100% { background-color: rgba(220, 38, 38, 0.2); box-shadow: 0 0 0 red; }
+        }
+
+        /* Logic Path Animation */
+        .logic-path {
+            stroke: #475569;
+            stroke-width: 2;
+            fill: none;
+            transition: all 0.5s ease;
+        }
+        .logic-path.active-true {
+            stroke: #34d399; /* Emerald */
+            stroke-width: 4;
+            filter: drop-shadow(0 0 5px #34d399);
+        }
+        .logic-path.active-false {
+            stroke: #f87171; /* Red */
+            stroke-width: 4;
+            filter: drop-shadow(0 0 5px #f87171);
+        }
+        .logic-node {
+            transition: all 0.3s ease;
+        }
+        .logic-node.active-node {
+            fill: #4f46e5;
+            stroke: white;
+            filter: drop-shadow(0 0 8px #6366f1);
+        }
+        
+        /* Bab 4 Problem Cards */
+        .problem-card:hover {
+            transform: translateY(-5px);
+            border-color: #6366f1;
+        }
+        .problem-card.selected {
+            background-color: rgba(79, 70, 229, 0.2);
+            border-color: #6366f1;
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.3);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Navigation Progress -->
+    <nav class="fixed top-0 w-full z-50 bg-slate-900/90 border-b border-slate-700 backdrop-blur">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="bg-indigo-500 p-1.5 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                    </svg>
+                </div>
+                <span class="font-bold text-lg tracking-tight text-white">Smart Light Lab</span>
+            </div>
+            <div class="text-sm text-slate-400">
+                Langkah <span id="step-indicator">1</span>/6
+            </div>
+        </div>
+        <!-- Progress Bar -->
+        <div class="h-1 bg-slate-800 w-full">
+            <div id="progress-bar" class="h-full bg-indigo-500 transition-all duration-500" style="width: 16%"></div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow pt-20 pb-10 px-4">
+        <div class="max-w-3xl mx-auto relative">
+
+            <!-- SECTION 1: Landing Page -->
+            <section id="sec-1" class="step-content fade-in block">
+                <div class="text-center py-10">
+                    <div class="inline-block p-4 rounded-full bg-slate-800 mb-6 relative">
+                        <div class="absolute inset-0 bg-indigo-500 blur-xl opacity-20 rounded-full"></div>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-20 w-20 text-yellow-400 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                    </div>
+                    <h1 class="text-4xl md:text-5xl font-extrabold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-cyan-300">
+                        Bagaimana Lampu Menyala Sendiri?
+                    </h1>
+                    <p class="text-slate-300 text-lg mb-8 max-w-xl mx-auto">
+                        Selamat datang di Smart Light Lab. Sebelum kita merakit di Tinkercad, mari pahami "otak" di balik sistem lampu otomatis.
+                    </p>
+                    <button onclick="nextStep()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-8 rounded-full transition-all transform hover:scale-105 shadow-lg shadow-indigo-500/30">
+                        Mulai Belajar 🚀
+                    </button>
+                </div>
+            </section>
+
+            <!-- SECTION 2: Konsep Sensor (LDR) -->
+            <section id="sec-2" class="step-content hidden fade-in">
+                <h2 class="text-2xl font-bold mb-6 flex items-center gap-2">
+                    <span class="bg-indigo-600 text-xs px-2 py-1 rounded">BAB 1</span> Sensor Cahaya (LDR)
+                </h2>
+                
+                <div class="glass-panel p-6 rounded-2xl mb-6">
+                    <div class="flex flex-col md:flex-row gap-8 items-stretch">
+                        <!-- Left Column: Visual -->
+                        <div class="w-full md:w-1/2 flex flex-col items-center justify-center relative bg-slate-800/50 rounded-xl p-4 border border-slate-700">
+                            <!-- Visual LDR -->
+                            <div class="w-48 h-48 bg-slate-900 rounded-full flex items-center justify-center border-4 border-slate-600 transition-colors duration-500 relative overflow-hidden shadow-2xl" id="ldr-environment">
+                                <div class="absolute inset-0 bg-yellow-400 opacity-0 transition-opacity duration-100" id="sun-overlay"></div>
+                                <svg width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="relative z-10">
+                                    <circle cx="12" cy="12" r="5" class="fill-slate-800"></circle>
+                                    <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+                                    <path d="M9 12l2-2 2 4 2-2" stroke="red" stroke-width="1.5"></path>
+                                </svg>
+                            </div>
+                            <!-- Analog Value Display -->
+                            <div class="mt-4 text-center">
+                                <p class="text-xs text-slate-400 uppercase tracking-wide mb-1">Data ke Arduino</p>
+                                <div class="inline-block bg-black/40 px-4 py-2 rounded-lg border border-slate-600 backdrop-blur-sm">
+                                    <p class="font-mono text-2xl font-bold text-emerald-400" id="analog-val-display">0</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Right Column: Interaction -->
+                        <div class="w-full md:w-1/2 flex flex-col justify-between">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-300 mb-3">Geser Matahari (Intensitas Cahaya)</label>
+                                <input type="range" min="0" max="1023" value="100" class="w-full h-4 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-yellow-400 hover:accent-yellow-300 transition-all" id="light-slider">
+                                <div class="flex justify-between text-xs text-slate-500 mt-2 font-semibold">
+                                    <span>🌑 Gelap (Malam)</span>
+                                    <span>☀️ Terang (Siang)</span>
+                                </div>
+                            </div>
+                            <div class="mt-6 bg-slate-800 p-5 rounded-xl border-l-4 border-indigo-500 shadow-lg" id="ldr-feedback-container">
+                                <h3 class="text-sm font-bold text-slate-400 uppercase mb-2">Analisis Sistem</h3>
+                                <div id="ldr-feedback-content" class="text-slate-200">
+                                    <p class="animate-pulse">Mengambil data sensor...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-between mt-8">
+                    <button onclick="prevStep()" class="text-slate-400 hover:text-white px-4">Kembali</button>
+                    <button onclick="nextStep()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded-lg">Lanjut: Arduino &rarr;</button>
+                </div>
+            </section>
+
+            <!-- SECTION 3: Arduino Process -->
+            <section id="sec-3" class="step-content hidden fade-in">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold flex items-center gap-2">
+                        <span class="bg-indigo-600 text-xs px-2 py-1 rounded">BAB 2</span> Arduino Sebagai Otak
+                    </h2>
+                    
+                    <!-- Power Toggle -->
+                    <button id="btn-toggle-program" onclick="toggleProgram()" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded border border-slate-500 hidden">
+                        ✅ Program: AKTIF
+                    </button>
+                </div>
+
+                <!-- Activation Overlay (Interaction 1) -->
+                <div id="system-activation-overlay" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/80 backdrop-blur-sm rounded-2xl" style="height: 600px; margin-top: 60px;">
+                    <div class="text-center p-8 bg-slate-800 rounded-xl border border-slate-600 shadow-2xl max-w-md">
+                        <div class="w-16 h-16 bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2">Sistem Belum Aktif</h3>
+                        <p class="text-slate-400 mb-6">Aktifkan sistem agar Arduino bisa menerima listrik dan bekerja.</p>
+                        <button onclick="activateSystem()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 px-8 rounded-full shadow-lg transform transition hover:scale-105">
+                            ⚡ Hidupkan Arduino
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Main Diagram Area -->
+                <div id="system-diagram-container" class="glass-panel p-6 rounded-2xl mb-6 relative inactive-system transition-all duration-700">
+                    
+                    <!-- Diagram Flow -->
+                    <div class="flex flex-col md:flex-row items-center justify-between gap-2 relative z-10 my-4">
+                         <!-- INPUT -->
+                         <div class="text-center w-1/3">
+                             <div class="w-20 h-20 mx-auto bg-slate-800 border-2 border-indigo-500 rounded-xl flex flex-col items-center justify-center relative">
+                                 <svg class="w-8 h-8 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+                                 <span class="text-[10px] font-bold mt-1">LDR</span>
+                             </div>
+                             <input type="range" id="ipo-slider" min="0" max="1023" value="200" class="w-24 mt-2 h-2 bg-slate-700 rounded appearance-none cursor-pointer accent-yellow-400" disabled>
+                             <div class="text-xs font-mono text-emerald-400 mt-1" id="ipo-input-val">Val: 200</div>
+                         </div>
+ 
+                         <!-- WIRE 1 -->
+                         <div class="flex-1 h-1 bg-slate-700 relative overflow-hidden rounded">
+                             <div id="wire-1" class="absolute inset-0 bg-gradient-to-r from-transparent via-yellow-400 to-transparent w-full -translate-x-full transition-transform duration-1000"></div>
+                         </div>
+ 
+                         <!-- PROCESS -->
+                         <div class="text-center w-1/3 relative">
+                             <div id="arduino-unit" class="w-24 h-28 mx-auto bg-teal-900 border-2 border-teal-500 rounded-md flex flex-col items-center justify-center relative shadow-lg">
+                                 <div class="text-[9px] text-teal-300 absolute top-1 left-2">UNO</div>
+                                 <svg class="w-10 h-10 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" /></svg>
+                                 <div id="arduino-pwr-led" class="w-2 h-2 rounded-full bg-red-900 absolute bottom-2 right-2"></div>
+                             </div>
+                             <span class="text-xs text-slate-400 mt-2 block">Arduino</span>
+                         </div>
+ 
+                         <!-- WIRE 2 -->
+                         <div class="flex-1 h-1 bg-slate-700 relative overflow-hidden rounded">
+                            <div id="wire-2" class="absolute inset-0 bg-gradient-to-r from-transparent via-red-500 to-transparent w-full -translate-x-full transition-transform duration-1000"></div>
+                         </div>
+ 
+                         <!-- OUTPUT -->
+                         <div class="text-center w-1/3">
+                             <div id="ipo-led" class="w-20 h-20 mx-auto bg-slate-800 border-2 border-slate-600 rounded-xl flex flex-col items-center justify-center transition-all duration-300">
+                                 <svg class="w-10 h-10 text-slate-500 transition-colors duration-300" id="ipo-led-icon" fill="currentColor" viewBox="0 0 20 20"><path d="M11 3a1 1 0 10-2 0v1a1 1 0 10 2 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.464 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM5 10a1 1 0 01-1 1H3a1 1 0 110-2h1a1 1 0 011 1zM8 16v-1h4v1a2 2 0 11-4 0zM12 14c.015-.34.208-.646.477-.859a4 4 0 10-4.954 0c.27.213.462.519.476.859h4.002z"/></svg>
+                             </div>
+                             <span class="text-xs font-bold mt-1 block" id="ipo-led-status">MATI</span>
+                         </div>
+                    </div>
+
+                    <div class="mt-8 bg-slate-800 p-4 rounded-xl border border-slate-700 text-center min-h-[100px] flex flex-col justify-center items-center">
+                        <p id="ipo-instruction" class="text-slate-300 mb-4 text-sm">Sesuaikan cahaya pada slider, lalu kirim data.</p>
+                        
+                        <div class="flex gap-2">
+                            <button id="btn-ipo-action" onclick="handleIPOAction()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-6 rounded-lg shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                                Kirim Data ke Arduino
+                            </button>
+                            <button id="btn-reset-ipo" onclick="resetIPOCycle()" class="hidden bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-4 rounded-lg border border-slate-500">
+                                ↺ Ubah Cahaya
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Serial Monitor -->
+                    <div class="mt-4 bg-black rounded-lg border border-slate-700 p-2 font-mono text-xs h-32 overflow-y-auto shadow-inner" id="serial-monitor">
+                        <div class="text-slate-500 border-b border-slate-800 pb-1 mb-1">COM3 (Arduino Uno) - 9600 baud</div>
+                        <div id="monitor-logs" class="flex flex-col gap-1 text-green-400"></div>
+                    </div>
+
+                    <!-- Checklist -->
+                    <div class="mt-4 flex justify-between text-[10px] text-slate-500 uppercase tracking-wider">
+                        <span id="check-input" class="opacity-30">⬜ Input Diterima</span>
+                        <span id="check-process" class="opacity-30">⬜ Proses Data</span>
+                        <span id="check-output" class="opacity-30">⬜ Output Kontrol</span>
+                    </div>
+                </div>
+
+                <!-- Mini Challenge -->
+                <div id="mini-challenge" class="hidden glass-panel p-6 rounded-2xl mb-6 border-l-4 border-yellow-500 animate-pulse">
+                    <h3 class="font-bold text-white text-lg mb-2">🤔 Tantangan Konsep</h3>
+                    <p class="text-sm text-slate-300 mb-4">Jika cahaya tiba-tiba berubah, apa yang sebenarnya dilakukan Arduino?</p>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button onclick="checkConcept(false)" class="text-left p-3 rounded bg-slate-800 hover:bg-slate-700 text-sm text-slate-300 border border-slate-600">A. Arduino berpikir dan menebak kondisi baru.</button>
+                        <button onclick="checkConcept(true)" class="text-left p-3 rounded bg-slate-800 hover:bg-slate-700 text-sm text-slate-300 border border-slate-600">B. Arduino hanya menjalankan instruksi program yang tersimpan.</button>
+                        <button onclick="checkConcept(false)" class="text-left p-3 rounded bg-slate-800 hover:bg-slate-700 text-sm text-slate-300 border border-slate-600">C. Arduino mengingat kejadian kemarin.</button>
+                    </div>
+                    <div id="challenge-feedback" class="mt-3 text-sm font-bold hidden"></div>
+                </div>
+
+                <div class="flex justify-between mt-8">
+                    <button onclick="prevStep()" class="text-slate-400 hover:text-white px-4">Kembali</button>
+                    <button id="btn-next-bab3" onclick="nextStep()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded-lg">Lanjut: Logika Coding &rarr;</button>
+                </div>
+            </section>
+
+            <!-- SECTION 4: Logika IF-ELSE -->
+            <section id="sec-4" class="step-content hidden fade-in">
+                <h2 class="text-2xl font-bold mb-4 flex items-center gap-2">
+                    <span class="bg-indigo-600 text-xs px-2 py-1 rounded">BAB 3</span> Logika & Coding
+                </h2>
+                
+                <div class="flex gap-2 mb-6 overflow-x-auto pb-2">
+                    <div id="nav-c3-1" class="h-2 w-8 rounded-full bg-indigo-500 transition-all"></div>
+                    <div id="nav-c3-2" class="h-2 w-8 rounded-full bg-slate-700 transition-all"></div>
+                    <div id="nav-c3-3" class="h-2 w-8 rounded-full bg-slate-700 transition-all"></div>
+                    <div id="nav-c3-4" class="h-2 w-8 rounded-full bg-slate-700 transition-all"></div>
+                    <div id="nav-c3-5" class="h-2 w-8 rounded-full bg-slate-700 transition-all"></div>
+                </div>
+
+                <!-- C3.1: PREDICTION -->
+                <div id="c3-step-1" class="c3-substep block">
+                    <div class="glass-panel p-6 rounded-2xl text-center border-l-4 border-yellow-500">
+                        <h3 class="text-xl font-bold mb-2">🤔 Tebak Keputusan</h3>
+                        <p class="text-slate-300 mb-6">Sistem mendeteksi nilai cahaya acak. Sebelum dieksekusi, tebak hasilnya.</p>
+                        
+                        <div class="bg-black/40 p-4 rounded-lg inline-block mb-6 border border-slate-600">
+                            <span class="text-xs text-slate-500 block">NILAI SENSOR LDR</span>
+                            <span id="c3-random-val" class="font-mono text-3xl font-bold text-white">---</span>
+                            <span class="text-xs text-slate-500 block mt-1">(Batas Ambang: 500)</span>
+                        </div>
+
+                        <p class="mb-4 font-bold text-indigo-300">Menurutmu, apa yang akan terjadi?</p>
+                        <div class="flex gap-4 justify-center mb-6">
+                            <button onclick="predictLogic('nyala')" class="w-32 bg-slate-700 hover:bg-yellow-600 border border-slate-600 hover:border-yellow-400 p-4 rounded-xl transition-all group">
+                                <span class="text-2xl block mb-1 group-hover:scale-110 transition">💡</span>
+                                <span class="font-bold text-sm text-white">Lampu NYALA</span>
+                            </button>
+                            <button onclick="predictLogic('mati')" class="w-32 bg-slate-700 hover:bg-slate-900 border border-slate-600 hover:border-slate-500 p-4 rounded-xl transition-all group">
+                                <span class="text-2xl block mb-1 group-hover:scale-110 transition">⚫</span>
+                                <span class="font-bold text-sm text-white">Lampu MATI</span>
+                            </button>
+                        </div>
+                        <div id="c3-predict-feedback" class="hidden p-3 bg-slate-800 rounded text-sm mb-4"></div>
+                        <button id="btn-c3-next-1" onclick="nextC3Step(2)" class="hidden bg-emerald-600 text-white px-6 py-2 rounded-full font-bold animate-bounce">Lanjut &rarr;</button>
+                    </div>
+                </div>
+
+                <!-- C3.2: THRESHOLD -->
+                <div id="c3-step-2" class="c3-substep hidden">
+                    <div class="glass-panel p-6 rounded-2xl">
+                        <h3 class="text-xl font-bold mb-4">🎚️ Eksperimen Batas (Threshold)</h3>
+                        <div class="bg-slate-800 p-4 rounded-xl border border-slate-600 mb-6">
+                            <label class="block text-xs text-indigo-300 mb-1">Tentukan Batas Gelap-Terangmu:</label>
+                            <div class="flex gap-2 items-center">
+                                <input type="number" id="c3-custom-threshold" value="500" class="bg-slate-900 border border-slate-500 text-white p-2 rounded w-24 font-mono text-center" onchange="updateC3Threshold()">
+                                <input type="range" id="c3-threshold-slider" min="0" max="1023" value="500" class="flex-1 h-2 bg-slate-600 rounded-lg accent-indigo-500" oninput="updateC3ThresholdInput(this.value)">
+                            </div>
+                        </div>
+                        <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 text-center relative overflow-hidden">
+                            <p class="text-xs text-slate-500 mb-2">Uji batas barumu:</p>
+                            <input type="range" id="c3-test-slider" min="0" max="1023" value="200" class="w-full h-2 bg-slate-700 rounded-lg accent-yellow-400 mb-2" oninput="testCustomThreshold(this.value)">
+                            <div class="flex justify-between font-mono text-xs mb-4">
+                                <span class="text-slate-400">Sensor: <span id="c3-test-val" class="text-white">200</span></span>
+                                <span class="text-slate-400">Status: <span id="c3-test-status" class="font-bold text-yellow-400">GELAP (NYALA)</span></span>
+                            </div>
+                        </div>
+                        <div class="mt-6 text-right">
+                            <button onclick="nextC3Step(3)" class="text-sm bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg">Lanjut: Susun Logika &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- C3.3: ASSEMBLY -->
+                <div id="c3-step-3" class="c3-substep hidden">
+                    <div class="glass-panel p-6 rounded-2xl border-l-4 border-indigo-500">
+                        <h3 class="text-xl font-bold mb-2">🧩 Susun Logika</h3>
+                        <p class="text-sm text-slate-300 mb-6">Susun kalimat logika agar lampu menyala saat gelap.</p>
+                        <div class="flex flex-wrap items-center gap-2 bg-slate-900 p-4 rounded-xl border border-slate-600 justify-center font-mono text-sm md:text-base">
+                            <span class="text-purple-400 font-bold">if</span>
+                            <span class="text-slate-300">( nilaiSensor </span>
+                            <select id="c3-op-select" class="bg-slate-800 text-white border border-slate-500 rounded p-1 cursor-pointer hover:border-indigo-400">
+                                <option value="?">?</option>
+                                <option value="<">&lt; (kurang dari)</option>
+                                <option value=">">&gt; (lebih dari)</option>
+                                <option value="==">== (sama dengan)</option>
+                            </select>
+                            <span class="text-orange-400">500</span>
+                            <span class="text-slate-300">) {</span>
+                            <span class="w-full md:w-auto text-center md:text-left block md:inline mt-2 md:mt-0 ml-0 md:ml-4">
+                                <span class="text-blue-400">Lampu</span> = 
+                                <select id="c3-act-select" class="bg-slate-800 text-white border border-slate-500 rounded p-1 cursor-pointer hover:border-indigo-400">
+                                    <option value="?">?</option>
+                                    <option value="NYALA">NYALA</option>
+                                    <option value="MATI">MATI</option>
+                                </select>;
+                            </span>
+                            <span class="text-slate-300">}</span>
+                        </div>
+                        <div class="mt-6 flex justify-center gap-4">
+                            <button onclick="checkAssembly()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-6 rounded-lg shadow-lg">Uji Logika</button>
+                        </div>
+                        <div id="c3-assembly-feedback" class="mt-4 text-center text-sm font-bold hidden"></div>
+                        <div class="text-right mt-4 hidden" id="btn-c3-next-3">
+                            <button onclick="nextC3Step(4)" class="text-sm text-slate-300 hover:text-white underline">Lanjut ke Visualisasi &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- C3.4: VISUAL PATH -->
+                <div id="c3-step-4" class="c3-substep hidden">
+                    <h3 class="text-xl font-bold mb-4">⚡ Visualisasi & Kode Hidup</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="glass-panel p-4 rounded-xl relative overflow-hidden flex flex-col items-center">
+                            <div class="absolute top-2 left-2 text-[10px] text-slate-500 uppercase tracking-widest">Decision Path</div>
+                            <svg width="200" height="240" viewBox="0 0 200 240">
+                                <rect id="node-start" x="50" y="10" width="100" height="40" rx="5" fill="#1e293b" stroke="#64748b" stroke-width="2" class="logic-node" />
+                                <text x="100" y="35" text-anchor="middle" fill="white" font-size="10">Nilai: <tspan id="vis-val">300</tspan></text>
+                                <path id="path-to-check" d="M100 50 L100 80" class="logic-path" />
+                                <polygon id="node-check" points="100,80 150,110 100,140 50,110" fill="#1e293b" stroke="#64748b" stroke-width="2" class="logic-node" />
+                                <text x="100" y="114" text-anchor="middle" fill="white" font-size="9">&lt; 500?</text>
+                                <path id="path-true" d="M50 110 L20 110 L20 180" class="logic-path" />
+                                <text x="30" y="100" fill="#34d399" font-size="10" opacity="0.7">YA</text>
+                                <path id="path-false" d="M150 110 L180 110 L180 180" class="logic-path" />
+                                <text x="160" y="100" fill="#f87171" font-size="10" opacity="0.7">TIDAK</text>
+                                <circle id="node-on" cx="20" cy="200" r="15" fill="#1e293b" stroke="#64748b" class="logic-node" />
+                                <text x="20" y="204" text-anchor="middle" fill="white" font-size="8">NYALA</text>
+                                <circle id="node-off" cx="180" cy="200" r="15" fill="#1e293b" stroke="#64748b" class="logic-node" />
+                                <text x="180" y="204" text-anchor="middle" fill="white" font-size="8">MATI</text>
+                            </svg>
+                        </div>
+                        <div class="glass-panel p-0 rounded-xl overflow-hidden flex flex-col bg-slate-900 border border-slate-700">
+                            <div class="bg-black/50 px-3 py-1 text-[10px] text-slate-400 border-b border-slate-700">sketch.ino</div>
+                            <div class="p-4 font-mono text-xs overflow-y-auto flex-1">
+                                <div id="line-1" class="p-1 dim-code transition-all">void loop() {</div>
+                                <div id="line-2" class="p-1 dim-code transition-all pl-2">int val = analogRead(A0);</div>
+                                <div id="line-3" class="p-1 dim-code transition-all pl-2 mt-2">if (val < 500) {</div>
+                                <div id="line-4" class="p-1 dim-code transition-all pl-4 text-emerald-300">// Kondisi BENAR</div>
+                                <div id="line-5" class="p-1 dim-code transition-all pl-4">digitalWrite(LED, HIGH);</div>
+                                <div id="line-6" class="p-1 dim-code transition-all pl-2">} else {</div>
+                                <div id="line-7" class="p-1 dim-code transition-all pl-4 text-red-300">// Kondisi SALAH</div>
+                                <div id="line-8" class="p-1 dim-code transition-all pl-4">digitalWrite(LED, LOW);</div>
+                                <div id="line-9" class="p-1 dim-code transition-all pl-2">}</div>
+                                <div id="line-10" class="p-1 dim-code transition-all">}</div>
+                            </div>
+                            <div id="code-tooltip" class="p-3 bg-indigo-900/50 text-indigo-200 text-xs border-t border-indigo-500/30 h-16 flex items-center">Klik "Jalankan".</div>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex items-center gap-4 bg-slate-800 p-3 rounded-lg border border-slate-700">
+                        <div class="flex-1">
+                            <label class="text-xs text-slate-400 block mb-1">Set Nilai LDR:</label>
+                            <input type="range" id="c3-vis-slider" min="0" max="1023" value="300" class="w-full h-2 bg-slate-600 rounded cursor-pointer accent-indigo-500" oninput="document.getElementById('vis-val').textContent = this.value">
+                        </div>
+                        <button onclick="runVisualFlow()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold py-2 px-4 rounded-lg shadow-lg">▶ Jalankan</button>
+                    </div>
+                    <div class="text-right mt-4">
+                         <button onclick="nextC3Step(5)" class="text-sm text-slate-400 hover:text-white">Lanjut: Debugging &rarr;</button>
+                    </div>
+                </div>
+
+                <!-- C3.5: DEBUGGING -->
+                <div id="c3-step-5" class="c3-substep hidden">
+                    <div class="glass-panel p-6 rounded-2xl border-l-4 border-red-500">
+                        <h3 class="text-xl font-bold mb-2">🐛 Temukan "Bug"</h3>
+                        <p class="text-sm text-slate-300 mb-4">Target: <strong>Lampu menyala saat GELAP (< 500)</strong>.</p>
+                        <div class="bg-black p-4 rounded-lg font-mono text-sm border border-red-900/50 mb-4 relative">
+                            <div class="absolute top-2 right-2 text-red-500 text-xs animate-pulse">ERROR DETECTED</div>
+<pre class="text-slate-300">
+int sensor = 200; 
+<span class="bg-red-900/30 text-red-200 p-0.5 rounded border border-red-500/30">if (sensor > 500) {</span>
+  digitalWrite(LED, HIGH);
+}
+</pre>
+                        </div>
+                        <p class="font-bold text-sm mb-2">Apa yang salah?</p>
+                        <div class="space-y-2">
+                            <button onclick="checkDebug(this, false)" class="w-full text-left p-3 rounded bg-slate-800 hover:bg-slate-700 text-sm border border-slate-700">A. Nilai sensornya (200) salah.</button>
+                            <button onclick="checkDebug(this, true)" class="w-full text-left p-3 rounded bg-slate-800 hover:bg-slate-700 text-sm border border-slate-700">B. Operatornya terbalik (harusnya < bukan >).</button>
+                            <button onclick="checkDebug(this, false)" class="w-full text-left p-3 rounded bg-slate-800 hover:bg-slate-700 text-sm border border-slate-700">C. Perintah digitalWrite salah.</button>
+                        </div>
+                        <div id="c3-debug-feedback" class="mt-4 hidden p-3 rounded bg-slate-900 text-center text-sm"></div>
+                        <div id="c3-unlock-area" class="mt-6 border-t border-slate-700 pt-4 hidden">
+                            <h4 class="font-bold text-emerald-400 mb-2">🎉 Bab 3 Selesai!</h4>
+                            <div class="flex flex-col gap-2">
+                                <button onclick="nextStep()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold py-3 rounded-xl shadow-lg hover:shadow-emerald-500/20 transition transform hover:scale-105">Lanjut ke Penerapan Nyata &rarr;</button>
+                                <button onclick="goToStep(3)" class="w-full bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold py-3 rounded-xl transition border border-slate-600">&larr; Kembali ke Bab 2</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+             <!-- SECTION 5: PENERAPAN OTOMATISASI -->
+             <section id="sec-5" class="step-content hidden fade-in">
+                <h2 class="text-2xl font-bold mb-4 flex items-center gap-2">
+                    <span class="bg-indigo-600 text-xs px-2 py-1 rounded">BAB 4</span> Penerapan Otomatisasi
+                </h2>
+
+                <!-- Sub-Navigation for Chapter 4 -->
+                <div class="flex gap-2 mb-6 overflow-x-auto pb-2">
+                    <div id="nav-c4-1" class="h-2 w-8 rounded-full bg-indigo-500 transition-all"></div>
+                    <div id="nav-c4-2" class="h-2 w-8 rounded-full bg-slate-700 transition-all"></div>
+                    <div id="nav-c4-3" class="h-2 w-8 rounded-full bg-slate-700 transition-all"></div>
+                    <div id="nav-c4-4" class="h-2 w-8 rounded-full bg-slate-700 transition-all"></div>
+                    <div id="nav-c4-5" class="h-2 w-8 rounded-full bg-slate-700 transition-all"></div>
+                </div>
+
+                <!-- C4.1: PROBLEM SELECTION -->
+                <div id="c4-step-1" class="c4-substep block">
+                    <h3 class="text-xl font-bold mb-2">🌍 Pilih Masalah Nyata</h3>
+                    <p class="text-slate-300 mb-6">Teknologi ada untuk memecahkan masalah. Di situasi mana sistem otomatisasi paling dibutuhkan?</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <!-- Problem 1 -->
+                        <div onclick="selectProblem('street')" class="problem-card cursor-pointer bg-slate-800 p-5 rounded-xl border border-slate-700 transition-all">
+                            <div class="w-12 h-12 bg-yellow-900/50 rounded-full flex items-center justify-center mb-3">
+                                <svg class="w-6 h-6 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                            </div>
+                            <h4 class="font-bold text-white">Jalanan Gelap</h4>
+                            <p class="text-xs text-slate-400 mt-2">Jalanan umum yang sepi dan gelap saat malam hari, berbahaya bagi pengendara.</p>
+                        </div>
+                        <!-- Problem 2 -->
+                        <div onclick="selectProblem('home')" class="problem-card cursor-pointer bg-slate-800 p-5 rounded-xl border border-slate-700 transition-all">
+                            <div class="w-12 h-12 bg-blue-900/50 rounded-full flex items-center justify-center mb-3">
+                                <svg class="w-6 h-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+                            </div>
+                            <h4 class="font-bold text-white">Rumah Kosong</h4>
+                            <p class="text-xs text-slate-400 mt-2">Rumah yang ditinggal penghuni saat malam, rawan pencurian jika terlihat gelap.</p>
+                        </div>
+                        <!-- Problem 3 -->
+                        <div onclick="selectProblem('farm')" class="problem-card cursor-pointer bg-slate-800 p-5 rounded-xl border border-slate-700 transition-all">
+                            <div class="w-12 h-12 bg-green-900/50 rounded-full flex items-center justify-center mb-3">
+                                <svg class="w-6 h-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064" /></svg>
+                            </div>
+                            <h4 class="font-bold text-white">Greenhouse Luas</h4>
+                            <p class="text-xs text-slate-400 mt-2">Lahan pertanian luas yang butuh pencahayaan tambahan tapi sulit dikontrol manual satu per satu.</p>
+                        </div>
+                    </div>
+                    <p class="text-center text-xs text-slate-500 italic">Pilih satu masalah untuk melanjutkan.</p>
+                </div>
+
+                <!-- C4.2: MANUAL IMPACT -->
+                <div id="c4-step-2" class="c4-substep hidden">
+                    <div class="glass-panel p-6 rounded-2xl border-l-4 border-red-500">
+                        <h3 class="text-xl font-bold mb-2">⚠️ Analisis Dampak Manual</h3>
+                        <p id="c4-problem-context" class="text-slate-300 mb-4 font-bold"></p>
+                        <p class="text-sm text-slate-400 mb-4">Apa yang terjadi jika sistem ini dikendalikan secara <strong>MANUAL</strong> oleh manusia?</p>
+                        
+                        <div class="space-y-2 mb-4">
+                            <button onclick="checkManualImpact(this)" class="w-full text-left p-3 rounded bg-slate-800 hover:bg-slate-700 text-sm border border-slate-700">A. Boros listrik jika lupa mematikan.</button>
+                            <button onclick="checkManualImpact(this)" class="w-full text-left p-3 rounded bg-slate-800 hover:bg-slate-700 text-sm border border-slate-700">B. Tidak efisien tenaga manusia.</button>
+                            <button onclick="checkManualImpact(this)" class="w-full text-left p-3 rounded bg-slate-800 hover:bg-slate-700 text-sm border border-slate-700">C. Risiko kesalahan (human error) tinggi.</button>
+                            <button onclick="checkManualImpact(this, true)" class="w-full text-left p-3 rounded bg-slate-800 hover:bg-slate-700 text-sm border border-slate-700 font-bold">D. Semua benar.</button>
+                        </div>
+                        <div id="c4-impact-feedback" class="hidden text-center mt-4"></div>
+                        <div class="text-right mt-4 hidden" id="btn-c4-next-2">
+                            <button onclick="nextC4Step(3)" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded-lg">Cari Solusi Otomatis &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- C4.3: SIMULATION LITE -->
+                <div id="c4-step-3" class="c4-substep hidden">
+                    <h3 class="text-xl font-bold mb-4">🛠️ Simulasi Solusi</h3>
+                    <div class="glass-panel p-6 rounded-2xl relative overflow-hidden text-center">
+                        <!-- Sky Background -->
+                        <div id="sim-sky" class="absolute inset-0 bg-blue-400 transition-colors duration-1000 z-0"></div>
+                        
+                        <div class="relative z-10">
+                            <!-- Sun/Moon -->
+                            <div id="sim-celestial" class="w-16 h-16 bg-yellow-400 rounded-full mx-auto mb-8 shadow-[0_0_50px_rgba(250,204,21,0.8)] transition-transform duration-1000"></div>
+                            
+                            <!-- The Object (Streetlight/House) -->
+                            <div id="sim-object" class="mb-4 transform scale-150 transition-all duration-500">
+                                <!-- SVG Injected by JS -->
+                            </div>
+
+                            <p id="sim-status-text" class="text-white font-bold drop-shadow-md mb-4">Siang Hari: Sistem Siaga</p>
+
+                            <!-- Controls -->
+                            <div class="bg-slate-900/80 p-4 rounded-xl backdrop-blur-sm inline-block w-full max-w-sm border border-slate-600">
+                                <label class="text-xs text-slate-400 block mb-2">Geser Waktu:</label>
+                                <input type="range" id="sim-time-slider" min="0" max="100" value="0" class="w-full h-3 bg-slate-700 rounded-lg accent-yellow-400" oninput="updateTimeSim(this.value)">
+                                <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                                    <span>☀️ Siang</span>
+                                    <span>🌑 Malam</span>
+                                </div>
+                                <button id="btn-activate-auto" onclick="activateAutoSim()" class="hidden w-full mt-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded shadow-lg animate-bounce">
+                                    ⚡ Aktifkan Sistem Otomatis
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right mt-4 hidden" id="btn-c4-next-3">
+                        <button onclick="nextC4Step(4)" class="text-sm text-slate-400 hover:text-white">Lanjut: Bandingkan &rarr;</button>
+                    </div>
+                </div>
+
+                <!-- C4.4: COMPARISON & BADGES -->
+                <div id="c4-step-4" class="c4-substep hidden">
+                    <h3 class="text-xl font-bold mb-4">⚖️ Bandingkan Efisiensi</h3>
+                    <p class="text-slate-300 text-sm mb-4">Mengapa sistem otomatis lebih baik untuk kasus ini?</p>
+
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div class="bg-red-900/20 p-4 rounded-xl border border-red-900/50 opacity-50">
+                            <h4 class="font-bold text-red-400 mb-2">Manual</h4>
+                            <ul class="text-xs text-slate-400 space-y-2 list-disc pl-4">
+                                <li>Butuh operator</li>
+                                <li>Rawan lupa</li>
+                                <li>Boros energi</li>
+                            </ul>
+                        </div>
+                        <div class="bg-emerald-900/20 p-4 rounded-xl border border-emerald-500/50 relative overflow-hidden">
+                            <h4 class="font-bold text-emerald-400 mb-2">Otomatis</h4>
+                            <div class="space-y-2">
+                                <label class="flex items-center gap-2 cursor-pointer p-2 rounded hover:bg-emerald-900/30 transition">
+                                    <input type="checkbox" onchange="checkComparison(this)" class="accent-emerald-500 w-4 h-4">
+                                    <span class="text-xs text-white">Hemat Energi</span>
+                                </label>
+                                <label class="flex items-center gap-2 cursor-pointer p-2 rounded hover:bg-emerald-900/30 transition">
+                                    <input type="checkbox" onchange="checkComparison(this)" class="accent-emerald-500 w-4 h-4">
+                                    <span class="text-xs text-white">Bekerja 24 Jam</span>
+                                </label>
+                                <label class="flex items-center gap-2 cursor-pointer p-2 rounded hover:bg-emerald-900/30 transition">
+                                    <input type="checkbox" onchange="checkComparison(this)" class="accent-emerald-500 w-4 h-4">
+                                    <span class="text-xs text-white">Respon Cepat</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Badges Container -->
+                    <div id="c4-badges" class="flex justify-center gap-2 mb-6 min-h-[40px]">
+                        <!-- Badges injected by JS -->
+                    </div>
+
+                    <div class="text-right mt-4 hidden" id="btn-c4-next-4">
+                        <button onclick="nextC4Step(5)" class="text-sm bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg">Lanjut: Refleksi &rarr;</button>
+                    </div>
+                </div>
+
+                <!-- C4.5: REFLECTION & CHALLENGE -->
+                <div id="c4-step-5" class="c4-substep hidden">
+                    <div class="glass-panel p-6 rounded-2xl">
+                        <h3 class="text-xl font-bold mb-4">🧠 Refleksi Akhir</h3>
+                        
+                        <div class="mb-6 border-b border-slate-700 pb-6">
+                            <p class="text-sm text-white mb-2 font-bold">Jika sistem otomatis ini TIDAK menggunakan logika `if-else`, apa yang terjadi?</p>
+                            <div class="grid grid-cols-1 gap-2">
+                                <button onclick="finalReflection(this)" class="text-left p-2 rounded bg-slate-800 text-xs hover:bg-slate-700 border border-slate-600">Sistem tetap berjalan normal.</button>
+                                <button onclick="finalReflection(this, true)" class="text-left p-2 rounded bg-slate-800 text-xs hover:bg-slate-700 border border-slate-600">Sistem tidak bisa mengambil keputusan (Bingung).</button>
+                            </div>
+                            <p id="c4-reflect-feedback" class="mt-2 text-xs text-emerald-400 font-bold hidden"></p>
+                        </div>
+
+                        <div id="c4-unlock-area" class="hidden">
+                            <h4 class="font-bold text-white mb-2">🎉 Misi Selesai!</h4>
+                            <div class="bg-slate-800 p-3 rounded-lg mb-4 text-xs text-slate-300">
+                                <p>✔ Masalah teridentifikasi</p>
+                                <p>✔ Solusi teruji</p>
+                                <p>✔ Dampak dipahami</p>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <button onclick="nextStep()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold py-3 rounded-xl shadow-lg hover:shadow-indigo-500/20 transition transform hover:scale-105">
+                                    Lanjut ke Final Simulation &rarr;
+                                </button>
+                                <button onclick="goToStep(4)" class="w-full bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold py-3 rounded-xl transition border border-slate-600">
+                                    &larr; Kembali ke Bab 3
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- SECTION 6: FINAL SIMULATION (REVAMPED) -->
+            <section id="sec-6" class="step-content hidden fade-in">
+                <h2 class="text-2xl font-bold mb-4 flex items-center gap-2">
+                    <span class="bg-indigo-600 text-xs px-2 py-1 rounded">FINAL</span> Final Simulation
+                </h2>
+                
+                <div class="glass-panel p-6 rounded-2xl mb-6 text-center">
+                    <div class="mb-4">
+                        <h3 class="text-xl font-bold text-white">Uji Sistem Otomatisasi Cahaya</h3>
+                        <p class="text-slate-400 text-sm">Gunakan semua yang sudah kamu pelajari untuk menjalankan sistem.</p>
+                    </div>
+
+                    <!-- Diagram Full System -->
+                    <div class="flex items-center justify-center gap-2 mb-6">
+                        <div class="text-xs p-2 bg-slate-800 rounded border border-indigo-500">LDR</div>
+                        <div class="text-slate-500">&rarr;</div>
+                        <div class="text-xs p-2 bg-slate-800 rounded border border-emerald-500">Arduino</div>
+                        <div class="text-slate-500">&rarr;</div>
+                        <div class="text-xs p-2 bg-slate-800 rounded border border-red-500">LED</div>
+                    </div>
+
+                    <!-- Step 1: Initial Run -->
+                    <div id="fs-step-1" class="block">
+                        <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 mb-6">
+                            <div class="flex justify-between text-xs text-slate-400 mb-2">
+                                <span>Intensitas: Sedang</span>
+                                <span class="font-mono text-white">LDR: 520</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                <div class="bg-yellow-500 h-full w-[52%]"></div>
+                            </div>
+                            <p class="text-xs mt-2 text-slate-500">Threshold: 500 | Program: AKTIF</p>
+                        </div>
+                        <button onclick="runFinalStep1()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-8 rounded-full shadow-lg">
+                            Jalankan Sistem
+                        </button>
+                    </div>
+
+                    <!-- Step 2: Prediction -->
+                    <div id="fs-step-2" class="hidden">
+                        <div class="mb-4 text-left">
+                            <label class="text-xs text-slate-400">Ubah kondisi lingkungan:</label>
+                            <input type="range" id="fs-slider" min="0" max="1023" value="520" class="w-full h-2 bg-slate-700 rounded-lg accent-yellow-400" oninput="document.getElementById('fs-val-disp').innerText=this.value">
+                            <div class="text-right text-xs font-mono text-emerald-400" id="fs-val-disp">520</div>
+                        </div>
+                        <p class="text-sm font-bold text-white mb-3">Menurutmu, apa yang akan terjadi?</p>
+                        <div class="flex gap-2 justify-center mb-4">
+                            <button onclick="runFinalStep2('nyala')" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white px-4 py-2 rounded-lg text-sm">Lampu Menyala</button>
+                            <button onclick="runFinalStep2('mati')" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white px-4 py-2 rounded-lg text-sm">Lampu Mati</button>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Custom Threshold -->
+                    <div id="fs-step-3" class="hidden">
+                        <p class="text-sm text-slate-300 mb-4">Sesuaikan sistem agar bekerja lebih efektif.</p>
+                        <div class="flex gap-2 items-center justify-center mb-4">
+                            <span class="text-xs text-slate-400">Set Threshold:</span>
+                            <input type="number" id="fs-custom-th" value="500" class="bg-slate-800 border border-slate-600 text-white p-2 rounded w-20 text-center font-mono text-sm">
+                        </div>
+                        <button onclick="runFinalStep3()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-6 rounded-lg text-sm">
+                            Uji Sistem Otomatis
+                        </button>
+                    </div>
+
+                    <!-- Step 4: Debugging -->
+                    <div id="fs-step-4" class="hidden border-t border-slate-700 pt-6 mt-6">
+                        <div class="bg-red-900/20 border border-red-500/50 p-4 rounded-xl mb-4">
+                            <h4 class="text-red-400 font-bold text-sm mb-2">⚠️ ERROR DETECTED</h4>
+                            <div class="font-mono text-xs text-slate-300 mb-2">
+                                Nilai LDR: 200 (Gelap)<br>
+                                Lampu: <span class="text-red-400 font-bold">MATI (Harusnya NYALA)</span>
+                            </div>
+                            <p class="text-xs text-slate-400">Sistem tidak bekerja seperti yang diharapkan.</p>
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <button onclick="runFinalStep4(this)" class="text-left text-sm bg-slate-800 p-2 rounded hover:bg-slate-700 border border-slate-600">Reset Sistem</button>
+                            <button onclick="runFinalStep4(this)" class="text-left text-sm bg-slate-800 p-2 rounded hover:bg-slate-700 border border-slate-600">Ubah Threshold</button>
+                            <button onclick="runFinalStep4(this, true)" class="text-left text-sm bg-slate-800 p-2 rounded hover:bg-slate-700 border border-slate-600">Periksa Logika (Coding)</button>
+                        </div>
+                    </div>
+
+                    <!-- Feedback Area -->
+                    <div id="fs-feedback" class="hidden mt-4 p-3 bg-emerald-900/30 border border-emerald-500/50 rounded-lg text-sm text-emerald-200"></div>
+
+                    <!-- Final Completion -->
+                    <div id="fs-completion" class="hidden mt-8">
+                        <div class="text-left bg-slate-800 p-4 rounded-xl border border-slate-700 mb-6">
+                            <h4 class="font-bold text-white mb-2">Ringkasan Sistem:</h4>
+                            <ul class="space-y-1 text-xs text-slate-400">
+                                <li>✅ Sensor membaca kondisi</li>
+                                <li>✅ Arduino memproses instruksi</li>
+                                <li>✅ Logika menentukan keputusan</li>
+                                <li>✅ Sistem bekerja otomatis</li>
+                            </ul>
+                        </div>
+                        <p class="text-slate-300 text-sm mb-4">Kamu sudah siap melanjutkan ke simulasi Tinkercad.</p>
+                        
+                        <div class="flex flex-col gap-3">
+                            <a href="https://www.tinkercad.com/" target="_blank" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold py-3 rounded-xl shadow-lg hover:shadow-indigo-500/20 transition transform hover:scale-105 flex justify-center items-center gap-2">
+                                Lanjut ke Tinkercad <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                            </a>
+                            <div class="flex gap-2">
+                                <button onclick="goToStep(5)" class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold py-3 rounded-xl text-xs border border-slate-600">
+                                    &larr; Kembali ke Bab 4
+                                </button>
+                                <button onclick="window.location.reload()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold py-3 rounded-xl text-xs border border-slate-600">
+                                    🏠 Kembali ke Home
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        // --- GLOBAL STATE ---
+        let currentStep = 1;
+        const totalSteps = 6;
+        let correctAnswers = 0;
+
+        // --- NAVIGATION LOGIC ---
+        function updateUI() {
+            document.querySelectorAll('.step-content').forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('block');
+            });
+
+            const currentSection = document.getElementById(`sec-${currentStep}`);
+            currentSection.classList.remove('hidden');
+            currentSection.classList.add('block');
+            
+            // Animation trigger
+            currentSection.classList.remove('fade-in');
+            void currentSection.offsetWidth;
+            currentSection.classList.add('fade-in');
+
+            document.getElementById('step-indicator').textContent = currentStep;
+            document.getElementById('progress-bar').style.width = `${(currentStep / totalSteps) * 100}%`;
+            
+            window.scrollTo(0, 0);
+
+            // Init Chapter 3 Logic if active
+            if(currentStep === 4) initChapter3();
+        }
+
+        function nextStep() {
+            if (currentStep < totalSteps) {
+                currentStep++;
+                updateUI();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 1) {
+                currentStep--;
+                updateUI();
+            }
+        }
+        
+        function goToStep(step) {
+            currentStep = step;
+            updateUI();
+        }
+
+        // --- BAB 1: LDR LOGIC ---
+        const lightSlider = document.getElementById('light-slider');
+        const sunOverlay = document.getElementById('sun-overlay');
+        const analogDisplay = document.getElementById('analog-val-display');
+        const feedbackContainer = document.getElementById('ldr-feedback-content');
+
+        function updateLDRUI(val) {
+            const brightness = val / 1023;
+            if(sunOverlay) sunOverlay.style.opacity = brightness;
+            
+            const threshold = 500;
+            let kondisi = val < threshold ? "GELAP" : "TERANG";
+            let resistansi = val < threshold ? "BESAR" : "KECIL";
+            let color = val < threshold ? "text-indigo-300" : "text-yellow-400";
+            let borderColor = val < threshold ? "border-indigo-500" : "border-yellow-500";
+
+            if(analogDisplay) {
+                analogDisplay.textContent = val;
+                analogDisplay.className = `font-mono text-2xl font-bold ${color}`;
+            }
+            if(feedbackContainer) {
+                feedbackContainer.innerHTML = `
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-700 text-slate-300">STATUS:</span>
+                        <span class="font-bold text-lg ${color}">${kondisi}</span>
+                    </div>
+                    <p class="text-sm leading-relaxed text-slate-300">
+                        "Nilai <span class="font-mono font-bold text-white bg-slate-700 px-1 rounded">${val}</span> menunjukkan kondisi <strong class="text-white">${kondisi.toLowerCase()}</strong> karena resistansi LDR <strong class="text-white">${resistansi.toLowerCase()}</strong>."
+                    </p>
+                `;
+                document.getElementById('ldr-feedback-container').className = `mt-6 bg-slate-800 p-5 rounded-xl border-l-4 shadow-lg transition-colors ${borderColor}`;
+            }
+        }
+
+        if(lightSlider) {
+            lightSlider.addEventListener('input', (e) => updateLDRUI(parseInt(e.target.value)));
+            updateLDRUI(100);
+        }
+
+        // --- BAB 2: ARDUINO IPO LOGIC ---
+        let systemActive = false;
+        let programLoaded = true;
+        let ipoStep = 0; // 0: Idle, 1: Sent, 2: Processed, 3: Output Done
+
+        function activateSystem() {
+            systemActive = true;
+            document.getElementById('system-activation-overlay').style.display = 'none';
+            document.getElementById('system-diagram-container').classList.remove('inactive-system');
+            document.getElementById('system-diagram-container').classList.add('active-system');
+            document.getElementById('arduino-pwr-led').style.backgroundColor = '#22c55e'; // Green ON
+            document.getElementById('arduino-pwr-led').style.boxShadow = '0 0 10px #22c55e';
+            
+            // Enable slider
+            document.getElementById('ipo-slider').disabled = false;
+            document.getElementById('btn-toggle-program').classList.remove('hidden');
+            
+            addToMonitor("System Initialized...");
+        }
+
+        function toggleProgram() {
+            programLoaded = !programLoaded;
+            const btn = document.getElementById('btn-toggle-program');
+            if(programLoaded) {
+                btn.innerHTML = "✅ Program: AKTIF";
+                btn.classList.replace('bg-red-700', 'bg-slate-700');
+                addToMonitor("Sketch uploaded: lighting_system.ino");
+            } else {
+                btn.innerHTML = "❌ Program: MATI";
+                btn.classList.replace('bg-slate-700', 'bg-red-700');
+                addToMonitor("Warning: No program found in memory.");
+            }
+        }
+
+        const ipoSlider = document.getElementById('ipo-slider');
+        const ipoInputVal = document.getElementById('ipo-input-val');
+        
+        if(ipoSlider) {
+            ipoSlider.addEventListener('input', (e) => {
+                ipoInputVal.innerText = `Val: ${e.target.value}`;
+            });
+        }
+
+        function handleIPOAction() {
+            const btn = document.getElementById('btn-ipo-action');
+            const sliderVal = document.getElementById('ipo-slider').value;
+
+            // STEP 1: Kirim Input
+            if(ipoStep === 0) {
+                const wire1 = document.getElementById('wire-1');
+                wire1.style.transform = "translateX(0)"; 
+                document.getElementById('ipo-slider').disabled = true;
+
+                setTimeout(() => {
+                    wire1.style.transform = "translateX(100%)";
+                    setTimeout(() => { wire1.style.transition = 'none'; wire1.style.transform = "translateX(-100%)"; setTimeout(() => wire1.style.transition = 'transform 1s', 50); }, 1000);
+                    
+                    addToMonitor(`Input received: ${sliderVal}`);
+                    document.getElementById('check-input').classList.remove('opacity-30');
+                    document.getElementById('check-input').classList.add('text-emerald-400', 'font-bold');
+                    document.getElementById('check-input').innerText = "✅ Input Diterima";
+                    
+                    ipoStep = 1;
+                    btn.innerText = "Jalankan Instruksi";
+                    document.getElementById('ipo-instruction').innerText = "Data sudah di Arduino. Klik tombol untuk memproses logika.";
+                }, 800);
+            }
+            
+            // STEP 2: Proses
+            else if (ipoStep === 1) {
+                if(!programLoaded) {
+                    addToMonitor("ERROR: CPU Idle. No instructions to execute.");
+                    document.getElementById('ipo-instruction').innerText = "Program dimatikan! Arduino tidak tahu harus berbuat apa.";
+                    document.getElementById('ipo-instruction').classList.add('text-red-400');
+                    return;
+                }
+
+                const arduino = document.getElementById('arduino-unit');
+                arduino.classList.add('arduino-blink');
+                addToMonitor("Processing logic...");
+                
+                setTimeout(() => {
+                    arduino.classList.remove('arduino-blink');
+                    document.getElementById('check-process').classList.remove('opacity-30');
+                    document.getElementById('check-process').classList.add('text-emerald-400', 'font-bold');
+                    document.getElementById('check-process').innerText = "✅ Proses Data";
+                    
+                    ipoStep = 2;
+                    btn.innerText = "Kirim Perintah ke LED";
+                    document.getElementById('ipo-instruction').classList.remove('text-red-400');
+                    document.getElementById('ipo-instruction').innerText = "Keputusan diambil. Kirim sinyal ke Output.";
+                }, 1500);
+            }
+
+            // STEP 3: Output
+            else if (ipoStep === 2) {
+                const wire2 = document.getElementById('wire-2');
+                wire2.style.transform = "translateX(0)";
+
+                const val = parseInt(sliderVal);
+                const isDark = val < 500;
+                const command = isDark ? "HIGH (ON)" : "LOW (OFF)";
+
+                setTimeout(() => {
+                    wire2.style.transform = "translateX(100%)";
+                    setTimeout(() => { wire2.style.transition = 'none'; wire2.style.transform = "translateX(-100%)"; setTimeout(() => wire2.style.transition = 'transform 1s', 50); }, 1000);
+
+                    const ledIcon = document.getElementById('ipo-led-icon');
+                    const ledStatus = document.getElementById('ipo-led-status');
+                    
+                    if(isDark) {
+                        ledIcon.classList.add('text-red-500', 'bulb-glow');
+                        ledIcon.classList.remove('text-slate-500');
+                        ledStatus.innerText = "MENYALA";
+                        ledStatus.className = "text-xs font-bold mt-1 block text-red-500";
+                    } else {
+                        ledIcon.classList.remove('text-red-500', 'bulb-glow');
+                        ledIcon.classList.add('text-slate-500');
+                        ledStatus.innerText = "MATI";
+                        ledStatus.className = "text-xs font-bold mt-1 block text-slate-500";
+                    }
+
+                    addToMonitor(`Command sent: digitalWrite(LED, ${command})`);
+                    document.getElementById('check-output').classList.remove('opacity-30');
+                    document.getElementById('check-output').classList.add('text-emerald-400', 'font-bold');
+                    document.getElementById('check-output').innerText = "✅ Output Kontrol";
+
+                    btn.classList.add('hidden');
+                    document.getElementById('btn-reset-ipo').classList.remove('hidden');
+                    document.getElementById('ipo-instruction').innerText = "Siklus selesai. Cek Serial Monitor untuk riwayat.";
+                    
+                    document.getElementById('mini-challenge').classList.remove('hidden');
+                    document.getElementById('serial-monitor').scrollTop = document.getElementById('serial-monitor').scrollHeight;
+                }, 800);
+            }
+        }
+
+        function resetIPOCycle() {
+            ipoStep = 0;
+            document.getElementById('btn-ipo-action').classList.remove('hidden');
+            document.getElementById('btn-ipo-action').innerText = "Kirim Data ke Arduino";
+            document.getElementById('btn-reset-ipo').classList.add('hidden');
+            document.getElementById('ipo-slider').disabled = false;
+            document.getElementById('ipo-instruction').innerText = "Sesuaikan cahaya lagi untuk percobaan baru.";
+        }
+
+        function addToMonitor(text) {
+            const monitor = document.getElementById('monitor-logs');
+            const line = document.createElement('div');
+            const time = new Date().toLocaleTimeString('en-US', {hour12: false, hour: "numeric", minute: "numeric", second: "numeric"});
+            line.innerHTML = `<span class="text-slate-500">[${time}]</span> ${text}`;
+            monitor.appendChild(line);
+            document.getElementById('serial-monitor').scrollTop = document.getElementById('serial-monitor').scrollHeight;
+        }
+
+        function checkConcept(isCorrect) {
+            const fb = document.getElementById('challenge-feedback');
+            fb.classList.remove('hidden');
+            if(isCorrect) {
+                fb.innerHTML = "<span class='text-emerald-400'>BENAR!</span> Arduino itu 'bodoh' tapi cepat. Ia hanya mengikuti instruksi if-else yang kita tulis.";
+            } else {
+                fb.innerHTML = "<span class='text-red-400'>SALAH.</span> Arduino adalah benda mati. Ia tidak bisa berpikir, menebak, atau mengingat kecuali kita memprogramnya.";
+            }
+        }
+
+        // --- BAB 3: LOGIC & CODING (NEW FEATURES) ---
+        let c3Step = 1;
+        let c3RandomVal = 0;
+        let c3Threshold = 500;
+
+        function initChapter3() {
+            // Generate Random value for Step 1
+            c3RandomVal = Math.floor(Math.random() * 1023);
+            document.getElementById('c3-random-val').textContent = c3RandomVal;
+            nextC3Step(1); // Reset to sub-step 1
+        }
+
+        function nextC3Step(subStep) {
+            c3Step = subStep;
+            // Hide all sub-steps
+            document.querySelectorAll('.c3-substep').forEach(el => el.classList.add('hidden'));
+            // Show target
+            document.getElementById(`c3-step-${subStep}`).classList.remove('hidden');
+            document.getElementById(`c3-step-${subStep}`).classList.add('fade-in');
+            
+            // Update Mini Nav
+            for(let i=1; i<=5; i++) {
+                const nav = document.getElementById(`nav-c3-${i}`);
+                if(i <= subStep) {
+                    nav.classList.remove('bg-slate-700');
+                    nav.classList.add('bg-indigo-500');
+                } else {
+                    nav.classList.add('bg-slate-700');
+                    nav.classList.remove('bg-indigo-500');
+                }
+            }
+        }
+
+        // C3.1: Prediction
+        function predictLogic(choice) {
+            const isDark = c3RandomVal < 500;
+            const correctAnswer = isDark ? 'nyala' : 'mati';
+            const feedback = document.getElementById('c3-predict-feedback');
+            const btnNext = document.getElementById('btn-c3-next-1');
+            
+            feedback.classList.remove('hidden');
+            
+            if (choice === correctAnswer) {
+                feedback.innerHTML = `<strong class="text-emerald-400">Prediksi Benar!</strong> Nilai ${c3RandomVal} memang ${isDark ? 'GELAP (< 500)' : 'TERANG (> 500)'}, jadi lampu ${choice.toUpperCase()}.`;
+                feedback.className = "p-3 bg-emerald-900/30 border border-emerald-500/50 rounded text-sm mb-4";
+            } else {
+                feedback.innerHTML = `<strong class="text-orange-400">Kurang Tepat.</strong> Nilai ${c3RandomVal} itu ${isDark ? 'GELAP (< 500)' : 'TERANG (> 500)'}. Jadi logikanya lampu harusnya ${correctAnswer.toUpperCase()}.`;
+                feedback.className = "p-3 bg-orange-900/30 border border-orange-500/50 rounded text-sm mb-4";
+            }
+            btnNext.classList.remove('hidden');
+        }
+
+        // C3.2: Threshold Builder
+        function updateC3ThresholdInput(val) {
+            c3Threshold = parseInt(val);
+            document.getElementById('c3-custom-threshold').value = val;
+            testCustomThreshold(document.getElementById('c3-test-slider').value);
+        }
+        function updateC3Threshold() {
+            let val = parseInt(document.getElementById('c3-custom-threshold').value);
+            if(val < 0) val = 0; if(val > 1023) val = 1023;
+            c3Threshold = val;
+            document.getElementById('c3-threshold-slider').value = val;
+            testCustomThreshold(document.getElementById('c3-test-slider').value);
+        }
+        function testCustomThreshold(val) {
+            document.getElementById('c3-test-val').textContent = val;
+            const statusEl = document.getElementById('c3-test-status');
+            
+            if (parseInt(val) < c3Threshold) {
+                statusEl.innerHTML = "GELAP (NYALA)";
+                statusEl.className = "font-bold text-yellow-400";
+            } else {
+                statusEl.innerHTML = "TERANG (MATI)";
+                statusEl.className = "font-bold text-slate-500";
+            }
+        }
+
+        // C3.3: Assembly
+        function checkAssembly() {
+            const op = document.getElementById('c3-op-select').value;
+            const act = document.getElementById('c3-act-select').value;
+            const fb = document.getElementById('c3-assembly-feedback');
+            
+            // Logic: if (val < 500) { Lampu = NYALA }
+            if (op === '<' && act === 'NYALA') {
+                fb.innerHTML = "<span class='text-emerald-400'>Logika Tepat!</span> Jika nilai KURANG DARI 500 (Gelap), maka Lampu NYALA.";
+                fb.classList.remove('hidden');
+                document.getElementById('btn-c3-next-3').classList.remove('hidden');
+            } else {
+                fb.innerHTML = "<span class='text-red-400'>Coba lagi.</span> Pikirkan: Kapan lampu harus menyala? Saat nilai kecil (gelap) atau besar (terang)?";
+                fb.classList.remove('hidden');
+            }
+        }
+
+        // C3.4: Visual Flow & Live Code
+        function runVisualFlow() {
+            const val = document.getElementById('c3-vis-slider').value;
+            const isTrue = parseInt(val) < 500;
+            const tooltip = document.getElementById('code-tooltip');
+
+            // Reset UI
+            document.querySelectorAll('.dim-code').forEach(el => {
+                el.classList.add('dim-code');
+                el.classList.remove('highlight-code', 'text-white');
+            });
+            document.querySelectorAll('.logic-path').forEach(el => el.classList.remove('active-true', 'active-false'));
+            document.querySelectorAll('.logic-node').forEach(el => el.classList.remove('active-node'));
+
+            // Animation Sequence
+            // Step 1: Start
+            highlightLine(1, "Memulai loop program...");
+            highlightNode('node-start');
+            
+            setTimeout(() => {
+                // Step 2: Read Sensor
+                highlightLine(2, `Membaca sensor... Nilai: ${val}`);
+                highlightPath('path-to-check', true);
+            }, 800);
+
+            setTimeout(() => {
+                // Step 3: Check IF
+                highlightLine(3, `Cek Kondisi: Apakah ${val} < 500? -> ${isTrue ? 'BENAR' : 'SALAH'}`);
+                highlightNode('node-check');
+            }, 1600);
+
+            setTimeout(() => {
+                if (isTrue) {
+                    // True Branch
+                    highlightLine(4, "Masuk ke blok IF karena kondisi BENAR.");
+                    highlightPath('path-true', true);
+                    setTimeout(() => {
+                        highlightLine(5, "Eksekusi: Nyalakan Lampu (HIGH).");
+                        highlightNode('node-on');
+                    }, 1000);
+                } else {
+                    // False Branch
+                    highlightLine(6, "Masuk ke blok ELSE karena kondisi SALAH.");
+                    highlightPath('path-false', false);
+                    setTimeout(() => {
+                        highlightLine(8, "Eksekusi: Matikan Lampu (LOW).");
+                        highlightNode('node-off');
+                    }, 1000);
+                }
+            }, 2400);
+        }
+
+        function highlightLine(num, msg) {
+            const el = document.getElementById(`line-${num}`);
+            if(el) {
+                el.classList.remove('dim-code');
+                el.classList.add('highlight-code', 'text-white');
+                document.getElementById('code-tooltip').innerText = msg;
+            }
+        }
+        function highlightNode(id) {
+            document.getElementById(id).classList.add('active-node');
+        }
+        function highlightPath(id, isPositive) {
+            document.getElementById(id).classList.add(isPositive ? 'active-true' : 'active-false');
+        }
+
+        // C3.5: Debugging
+        function checkDebug(btn, isCorrect) {
+            const fb = document.getElementById('c3-debug-feedback');
+            if (isCorrect) {
+                fb.classList.remove('hidden');
+                fb.innerHTML = "<strong class='text-emerald-400'>BENAR!</strong> Logika `>` (lebih besar) itu untuk SIANG. Untuk MALAM, kita harus pakai `<` (lebih kecil).<br>Programmer harus teliti!";
+                document.getElementById('c3-unlock-area').classList.remove('hidden');
+                
+                // Style button
+                btn.classList.add('bg-emerald-900', 'border-emerald-500');
+            } else {
+                fb.classList.remove('hidden');
+                fb.innerHTML = "<strong class='text-red-400'>Kurang tepat.</strong> Coba lihat simbol matematikanya `>`. Apakah 200 lebih besar dari 500?";
+                btn.classList.add('bg-red-900', 'border-red-500');
+            }
+        }
+
+        // --- BAB 4: PENERAPAN OTOMATISASI (NEW PBL LOGIC) ---
+        let currentProblem = '';
+        let c4Badges = [];
+
+        function nextC4Step(subStep) {
+            // Hide all sub-steps
+            document.querySelectorAll('.c4-substep').forEach(el => el.classList.add('hidden'));
+            // Show target
+            document.getElementById(`c4-step-${subStep}`).classList.remove('hidden');
+            document.getElementById(`c4-step-${subStep}`).classList.add('fade-in');
+            
+            // Update Mini Nav
+            for(let i=1; i<=5; i++) {
+                const nav = document.getElementById(`nav-c4-${i}`);
+                if(i <= subStep) {
+                    nav.classList.remove('bg-slate-700');
+                    nav.classList.add('bg-indigo-500');
+                } else {
+                    nav.classList.add('bg-slate-700');
+                    nav.classList.remove('bg-indigo-500');
+                }
+            }
+        }
+
+        // C4.1: Problem Selection
+        function selectProblem(problem) {
+            currentProblem = problem;
+            
+            // Visual feedback on cards
+            document.querySelectorAll('.problem-card').forEach(card => card.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+
+            // Setup Context for next step
+            let contextText = "";
+            let simSvg = "";
+            if(problem === 'street') {
+                contextText = "Kasus: Jalanan Gelap & Sepi";
+                simSvg = `<svg class="w-24 h-24 text-slate-700" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2a1 1 0 011 1v12a1 1 0 01-1 1H8a1 1 0 01-1-1V3a1 1 0 011-1h4zm0 2H9v10h3V4z"/><rect x="8" y="15" width="2" height="7" rx="1" fill="#475569"/><rect x="11" y="2" width="2" height="4" fill="yellow" id="sim-light-source" class="opacity-30"/></svg>`;
+            } else if (problem === 'home') {
+                contextText = "Kasus: Rumah Kosong (Keamanan)";
+                simSvg = `<svg class="w-24 h-24 text-slate-700" fill="currentColor" viewBox="0 0 24 24"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/><circle cx="12" cy="8" r="2" fill="yellow" id="sim-light-source" class="opacity-30"/></svg>`;
+            } else if (problem === 'farm') {
+                contextText = "Kasus: Pertanian Luas (Efisiensi)";
+                simSvg = `<svg class="w-24 h-24 text-slate-700" fill="currentColor" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/><path d="M12 14l-2-2h4z" fill="yellow" id="sim-light-source" class="opacity-30"/></svg>`; // Simplified icon
+            }
+
+            document.getElementById('c4-problem-context').innerText = contextText;
+            document.getElementById('sim-object').innerHTML = simSvg;
+
+            setTimeout(() => nextC4Step(2), 500);
+        }
+
+        // C4.2: Manual Impact
+        function checkManualImpact(btn, isCorrect) {
+            const fb = document.getElementById('c4-impact-feedback');
+            const nextBtn = document.getElementById('btn-c4-next-2');
+            
+            // Disable siblings
+            btn.parentElement.querySelectorAll('button').forEach(b => b.disabled = true);
+
+            if(isCorrect) {
+                btn.classList.add('bg-red-900', 'border-red-500');
+                fb.innerHTML = "<strong class='text-red-400'>Tepat.</strong> Sistem manual itu boros, melelahkan, dan tidak bisa diandalkan 24 jam.";
+                fb.classList.remove('hidden');
+                nextBtn.classList.remove('hidden');
+            } else {
+                // If they pick partial answer, guide them
+                btn.classList.add('bg-slate-700');
+                fb.innerHTML = "<span class='text-slate-400'>Benar, tapi ada jawaban yang lebih lengkap... (Coba refresh untuk ulang)</span>";
+                fb.classList.remove('hidden');
+                setTimeout(() => {
+                     // Auto advance anyway for UX flow in this demo
+                     nextBtn.classList.remove('hidden');
+                }, 1000);
+            }
+        }
+
+        // C4.3: Simulation
+        function updateTimeSim(val) {
+            const sky = document.getElementById('sim-sky');
+            const sun = document.getElementById('sim-celestial');
+            const status = document.getElementById('sim-status-text');
+            const btnActivate = document.getElementById('btn-activate-auto');
+
+            // Sky color: Blue -> Dark Blue -> Black
+            if (val < 50) {
+                sky.className = "absolute inset-0 bg-blue-400 transition-colors duration-100 z-0";
+                sun.className = "w-16 h-16 bg-yellow-400 rounded-full mx-auto mb-8 shadow-[0_0_50px_rgba(250,204,21,0.8)] transition-transform duration-100";
+                sun.style.transform = `translateY(0px)`;
+                sun.style.backgroundColor = "#facc15"; // Yellow
+                status.innerText = "Siang Hari: Sistem Siaga";
+                
+                // Reset Light
+                document.getElementById('sim-light-source').classList.add('opacity-30');
+                document.getElementById('sim-light-source').classList.remove('opacity-100', 'drop-shadow-[0_0_10px_yellow]');
+            } else {
+                sky.className = "absolute inset-0 bg-slate-900 transition-colors duration-100 z-0";
+                // Sun becomes Moon
+                sun.style.backgroundColor = "#e2e8f0"; // Slate 200
+                sun.style.boxShadow = "0 0 20px rgba(255,255,255,0.5)";
+                status.innerText = "Malam Hari: Gelap";
+                
+                // Check if activated
+                if (document.getElementById('btn-activate-auto').disabled) {
+                     status.innerText = "Malam Hari: Sensor Mendeteksi Gelap -> Lampu NYALA";
+                     // Turn on light
+                     document.getElementById('sim-light-source').classList.remove('opacity-30');
+                     document.getElementById('sim-light-source').classList.add('opacity-100', 'drop-shadow-[0_0_15px_yellow]');
+                } else {
+                    btnActivate.classList.remove('hidden');
+                }
+            }
+        }
+
+        function activateAutoSim() {
+            const btn = document.getElementById('btn-activate-auto');
+            btn.disabled = true;
+            btn.innerText = "✅ Sistem Aktif";
+            btn.classList.remove('bg-emerald-600', 'animate-bounce');
+            btn.classList.add('bg-slate-600', 'cursor-default');
+            
+            // Trigger update to refresh light state based on current slider pos
+            updateTimeSim(document.getElementById('sim-time-slider').value);
+            
+            document.getElementById('btn-c4-next-3').classList.remove('hidden');
+        }
+
+        // C4.4: Comparison
+        function checkComparison(checkbox) {
+            // Count checked
+            const checked = document.querySelectorAll('#c4-step-4 input[type="checkbox"]:checked').length;
+            const container = document.getElementById('c4-badges');
+            
+            // Add badges based on count (simulate unlocking badges)
+            if(checked === 1 && container.children.length === 0) {
+                container.innerHTML += `<span class="badge bg-emerald-900/50 text-emerald-400 border border-emerald-500 px-3 py-1 rounded-full text-xs font-bold animate-bounce">⚡ Hemat Energi</span>`;
+            }
+            if(checked === 2 && container.children.length === 1) {
+                container.innerHTML += `<span class="badge bg-blue-900/50 text-blue-400 border border-blue-500 px-3 py-1 rounded-full text-xs font-bold animate-bounce ml-2">🛡️ Efisien</span>`;
+            }
+            if(checked === 3 && container.children.length === 2) {
+                container.innerHTML += `<span class="badge bg-purple-900/50 text-purple-400 border border-purple-500 px-3 py-1 rounded-full text-xs font-bold animate-bounce ml-2">🤖 Cerdas</span>`;
+                document.getElementById('btn-c4-next-4').classList.remove('hidden');
+            }
+        }
+
+        // C4.5: Final Reflection
+        function finalReflection(btn, isCorrect) {
+            const fb = document.getElementById('c4-reflect-feedback');
+            const unlock = document.getElementById('c4-unlock-area');
+            
+            if(isCorrect) {
+                fb.innerText = "Benar. Tanpa logika, sensor hanya mengirim angka tanpa arti.";
+                fb.classList.remove('hidden');
+                unlock.classList.remove('hidden');
+                btn.classList.add('bg-emerald-900', 'border-emerald-500');
+            } else {
+                fb.innerText = "Salah. Tanpa logika if-else, Arduino tidak tahu batas kapan harus menyala.";
+                fb.classList.remove('hidden');
+                fb.classList.replace('text-emerald-400', 'text-red-400');
+                btn.classList.add('bg-red-900', 'border-red-500');
+            }
+        }
+
+        // --- FINAL SIMULATION (BAB 6 REVAMPED) ---
+        function runFinalStep1() {
+            const fb = document.getElementById('fs-feedback');
+            fb.innerHTML = "✅ Sistem membaca nilai sensor (520), mengecek kondisi (>500 = Terang), lalu mematikan Lampu.";
+            fb.classList.remove('hidden');
+            document.getElementById('fs-step-1').classList.add('hidden');
+            document.getElementById('fs-step-2').classList.remove('hidden');
+            document.getElementById('fs-step-2').classList.add('fade-in');
+        }
+
+        function runFinalStep2(prediction) {
+            const val = document.getElementById('fs-slider').value;
+            const isDark = parseInt(val) < 500;
+            const actual = isDark ? 'nyala' : 'mati';
+            const fb = document.getElementById('fs-feedback');
+            
+            if (prediction === actual) {
+                fb.innerHTML = "✅ Prediksimu sesuai dengan logika if-else yang berjalan.";
+                fb.className = "mt-4 p-3 bg-emerald-900/30 border border-emerald-500/50 rounded-lg text-sm text-emerald-200";
+            } else {
+                fb.innerHTML = "⚠️ Hasilnya berbeda. Perhatikan kembali nilai dan threshold (500).";
+                fb.className = "mt-4 p-3 bg-yellow-900/30 border border-yellow-500/50 rounded-lg text-sm text-yellow-200";
+            }
+            fb.classList.remove('hidden');
+            
+            setTimeout(() => {
+                document.getElementById('fs-step-2').classList.add('hidden');
+                document.getElementById('fs-step-3').classList.remove('hidden');
+                document.getElementById('fs-step-3').classList.add('fade-in');
+            }, 1500);
+        }
+
+        function runFinalStep3() {
+            const th = document.getElementById('fs-custom-th').value;
+            const fb = document.getElementById('fs-feedback');
+            fb.innerHTML = `⚙️ Menguji sistem dengan Threshold baru: ${th}... <br>1. Siang (800) -> Mati <br>2. Malam (200) -> Nyala`;
+            fb.classList.remove('hidden');
+            
+            setTimeout(() => {
+                document.getElementById('fs-step-3').classList.add('hidden');
+                document.getElementById('fs-step-4').classList.remove('hidden');
+                document.getElementById('fs-step-4').classList.add('fade-in');
+            }, 2000);
+        }
+
+        function runFinalStep4(btn, isCorrect) {
+            const fb = document.getElementById('fs-feedback');
+            if(isCorrect) {
+                fb.innerHTML = "✅ Logika if-else diperbaiki! Keputusan sistem kini akurat.";
+                fb.className = "mt-4 p-3 bg-emerald-900/30 border border-emerald-500/50 rounded-lg text-sm text-emerald-200";
+                document.getElementById('fs-step-4').classList.add('hidden');
+                document.getElementById('fs-completion').classList.remove('hidden');
+                document.getElementById('fs-completion').classList.add('fade-in');
+            } else {
+                fb.innerHTML = "❌ Masalah bukan disitu. Cek logikanya.";
+                fb.className = "mt-4 p-3 bg-red-900/30 border border-red-500/50 rounded-lg text-sm text-red-200";
+            }
+            fb.classList.remove('hidden');
+        }
+
+        // --- FINAL QUIZ LOGIC (DEPRECATED by New Final Sim, but keeping generic helper) ---
+        function checkAnswer(btn, isCorrect) { /* ... kept for legacy ... */ }
+    </script>
+</body>
+</html>
